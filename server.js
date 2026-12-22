@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 
 const PRICE = 3000, DELIVERY = 400;
-const PAGE = path.join(__dirname, 'public', 'index.html');
+const PAGE = [path.join(__dirname, 'public', 'index.html'), path.join(__dirname, 'index.html')].find(p => fs.existsSync(p));
 const ORDERS = path.join(__dirname, 'orders.json');
 const REQUIRED = ['name', 'phone', 'email', 'address', 'cardName', 'cardPhone'];
 
