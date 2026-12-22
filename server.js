@@ -35,4 +35,4 @@ http.createServer((req, res) => {
   }
   res.writeHead(404);
   res.end('Not found');
-}).listen(process.env.PORT || 3000, () => console.log('Rivyx is running'));
+}).listen(process.env.PORT || 3000, '0.0.0.0', () => console.log('Rivyx is running'));
