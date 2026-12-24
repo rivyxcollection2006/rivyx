@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="si">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rivyx Orders</title>
+<style>
+body{margin:0 auto;max-width:900px;padding:16px;background:#08090b;color:#e8e6e0;font-family:system-ui,sans-serif}
+button{font:inherit;padding:8px 14px;border:0;border-radius:6px;cursor:pointer}
+.order{background:#121317;border:1px solid #2b2d33;border-radius:10px;padding:16px;margin-top:16px;overflow-wrap:anywhere}
+.paid{border-color:#3fae6a}
+.cards{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.face{container-type:inline-size;position:relative;aspect-ratio:1456/832;overflow:hidden;border:1px solid #555}
+.face>*{position:absolute;white-space:pre;font-size:3cqw}
+table{border-collapse:collapse;margin:10px 0}td{padding:2px 12px 2px 0;vertical-align:top}
+</style>
+</head>
+<body>
+<h1>Rivyx ඕඩර්</h1>
+<p id="sum"></p>
+<button id="reload">අලුත් කරන්න</button> <button id="backup">Backup බාගන්න</button>
+<div id="list"></div>
+<script>
+const $ = id => document.getElementById(id);
+let orders = [];
+const make = (tag, parent, text) => {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  parent.appendChild(el);
+  return el;
+};
+const colour = (v, other) => /^#[0-9a-f]{6}$/i.test(v) ? v : other;
+const isImage = v => typeof v === 'string' && v.startsWith('data:image/');
+
+function preview(o, box) {
+  const d = o.design || {}, pos = d.pos || {};
+  const cards = make('div', box);
+  cards.className = 'cards';
+  const faces = [0, 1].map(() => {
+    const f = make('div', cards);
+    f.className = 'face';
+    f.style.background = colour(d.bg, '#000000');
+    f.style.color = colour(d.fg, '#ffffff');
+    return f;
+  });
+  const place = (el, key) => {
+    const [x, y] = pos[key] || [5, 5];
+    el.style.left = Number(x) + '%';
+    el.style.top = Number(y) + '%';
+  };
+  const business = o.cardType === 'business';
+  const text = { name: business ? '' : o.cardName, title: business ? '' : o.title, company: o.business, phone: o.cardPhone, mail: o.cardEmail, addr: o.cardAddress };
+  for (const key in text) if (text[key]) place(make('span', faces[0], text[key]), key);
+  if (d.onQr) { const q = make('span', faces[0], 'QR'); place(q, 'qr'); q.style.background = '#fff'; q.style.color = '#000'; q.style.padding = '5%'; }
+  for (const [face, key, on, size] of [[faces[0], 'logoF', d.onF, d.sizeF], [faces[1], 'logoB', d.onB !== false, d.sizeB]]) {
+    if (!on || !isImage(o.logo)) continue;
+    const img = make('img', face);
+    img.src = o.logo;
+    img.style.width = (Number(size) || 30) + '%';
+    if (key === 'logoB' && d.centerB !== false) Object.assign(img.style, { left: '50%', top: '50%', transform: 'translate(-50%,-50%)' });
+    else place(img, key);
+  }
+}
+
+function show() {
+  $('list').textContent = '';
+  $('sum').textContent = `ඕඩර් ${orders.length} · ගෙවූ ${orders.filter(o => o.status === 'paid').length}`;
+  for (const o of [...orders].reverse()) {
+    const box = make('div', $('list'));
+    box.className = 'order' + (o.status === 'paid' ? ' paid' : '');
+    make('h3', box, `${o.id} · ${o.status === 'paid' ? 'ගෙවා ඇත' : 'ගෙවා නැත'} · Rs. ${o.total}`);
+    const table = make('table', box);
+    const rows = [['දිනය', o.date && new Date(o.date).toLocaleString()], ['නම', o.name], ['දුරකථනය', o.phone], ['ඊමේල්', o.email],
+      ['ලිපිනය', [o.address, o.city, o.district, o.zip].filter(Boolean).join(', ')], ['කාඩ් වර්ගය', o.cardType], ['සමාජ මාධ්‍ය', o.links],
+      ['ඩිසයින්', o.design && `${o.design.preset}, ${o.design.font}, ${o.design.corner}`]];
+    for (const [label, value] of rows) {
+      const tr = make('tr', table);
+      make('td', tr, label);
+      make('td', tr, value || '-');
+    }
+    preview(o, box);
+    if (isImage(o.logo)) { const a = make('a', make('p', box), 'ලෝගෝ එක බාගන්න'); a.href = o.logo; a.download = o.id + '-logo.png'; a.style.color = '#9cf'; }
+    const button = make('button', box, o.status === 'paid' ? 'ගෙවා නැත ලෙස සලකුණු කරන්න' : 'ගෙවා ඇත ලෙස සලකුණු කරන්න');
+    button.onclick = async () => {
+      await fetch('/admin/paid', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: o.id, paid: o.status !== 'paid' }) });
+      refresh();
+    };
+  }
+}
+async function refresh() {
+  try {
+    const r = await fetch('/admin/orders');
+    if (!r.ok) throw new Error();
+    orders = await r.json();
+    show();
+  } catch { $('sum').textContent = 'ඕඩර් ගන්න බැරි වුණා. නැවත උත්සාහ කරන්න.'; }
+}
+$('reload').onclick = refresh;
+$('backup').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(orders, null, 2)], { type: 'application/json' }));
+  a.download = 'rivyx-orders.json';
+  a.click();
+};
+refresh();
+</script>
+</body>
+</html>
