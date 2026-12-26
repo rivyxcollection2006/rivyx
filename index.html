@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="si">
 <head>
+<meta name="google-site-verification" content="1vWs_4zSKEQ8auNE21vACLtiBqMF3KCV1_8cT4wNNjo" />
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rivyx Collections</title>
@@ -84,6 +85,8 @@ body{background:radial-gradient(900px 500px at 50% 0,#1b1d24,var(--bg)) no-repea
 #front.circle .item{font-size:calc(3.2cqw*var(--fs))}
 .backname{display:none;position:absolute;left:5%;right:5%;bottom:14%;text-align:center;text-transform:uppercase;letter-spacing:.25em;font-weight:400;font-size:4cqw}
 #rear.circle .backname{display:block}
+#rear.lightbg .mark{filter:invert(1);mix-blend-mode:multiply}
+#front.circle .item.name b{font-weight:400}
 </style>
 </head>
 <body>
@@ -298,6 +301,7 @@ const paint = () => {
   for (const face of all('.face')) {
     face.style.background = design.bg;
     face.style.setProperty('--bg', design.bg);
+    face.classList.toggle('lightbg', parseInt(design.bg.slice(1, 3), 16) > 128);
     face.style.color = design.fg;
     face.style.fontFamily = `"${design.font}", "Noto Sans Sinhala", sans-serif`;
     face.style.borderRadius = design.corner === 'round' ? '14px' : '0';
